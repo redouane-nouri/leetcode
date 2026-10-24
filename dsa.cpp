@@ -133,7 +133,8 @@ public:
 
   // implement the rest of functions as needed
 };
-
+// this uses heap indexing, want memo optimization, use preorder (euler tour)
+// indexing
 class SegmentTree {
   int n;
   vector<int> tree;
@@ -191,18 +192,78 @@ class SegmentTree {
 
     tree[node] = merge(tree[node << 1], tree[node << 1 | 1]);
   }
+  // size = 2 * P, P = smallest power of two >= n (leaves of the padded perfect
+  // tree)
+  //
+  // __lg(n - 1) + 1 = log2(P); n - 1 so exact powers of two don't round up
+  // again (n = 8: __lg(8) = 3 would give P = 16, __lg(7) = 2 gives P = 8)
+  //
+  // +2 total: +1 gives P, +1 more doubles it to 2P (1-indexed)
+  //
+  // requires n > 1: __lg(0) is undefined
+  static int treeSize(const int &n) {
+    assert(n > 1);
+    return 1 << __lg(n - 1) + 2;
+  }
 
 public:
-  SegmentTree(const vector<int> &data)
-      : n(data.size()), tree(1 << (__lg(max(n - 1, 1)) + 2)) {
+  SegmentTree(const vector<int> &data) : n(data.size()), tree(treeSize(n)) {
     build(1, 0, n - 1, data);
   }
 
   int query(const int &l, const int &r) const {
+    assert(0 <= l && l <= r && r < n);
     return query(1, 0, n - 1, l, r);
   }
 
-  void update(const int &idx, const int &val) { update(1, 0, n - 1, idx, val); }
+  void update(const int &idx, const int &val) {
+    assert(0 <= idx && idx < n);
+    update(1, 0, n - 1, idx, val);
+  }
+};
+
+class BIT {
+  int n;
+  vector<int> tree;
+
+  // isolate the lowest set bit
+  static int lowbit(const int &i) { return i & -i; }
+
+  int prefix(int i) const {
+    int sum = 0;
+
+    while (i > 0)
+      sum += tree[i], i -= lowbit(i);
+
+    return sum;
+  }
+
+public:
+  BIT(const vector<int> &data) : n(data.size()), tree(data.size() + 1) {
+    assert(n > 0);
+
+    for (int i = 1; i <= n; ++i) {
+      tree[i] += data[i - 1];
+
+      const int parent = i + lowbit(i);
+
+      if (parent <= n)
+        tree[parent] += tree[i];
+    }
+  }
+
+  void add(const int &idx, const int &delta) {
+    assert(0 <= idx && idx < n);
+
+    for (int i = idx + 1; i <= n; i += lowbit(i))
+      tree[i] += delta;
+  }
+
+  int query(const int &l, const int &r) const {
+    assert(0 <= l && l <= r && r < n);
+
+    return prefix(r + 1) - prefix(l);
+  }
 };
 
 class SparseTable {
@@ -324,13 +385,14 @@ public:
 };
 
 class KMP {
-  string pattern_;
-  vector<int> lps_;
+  string pattern;
+  vector<int> lps;
 
   vector<int> buildLPS(string &pattern) {
     const int N = pattern.size();
     int prefixLen = 0, i = 1;
     vector<int> lps(N);
+
     lps[0] = 0;
 
     while (i < N)
@@ -343,23 +405,23 @@ class KMP {
   }
 
 public:
-  KMP(const string &pattern) : pattern_(pattern) { lps_ = buildLPS(pattern_); }
+  KMP(const string &p) : pattern(p) { lps = buildLPS(pattern); }
 
   vector<int> search(const string &text) {
     vector<int> matches;
-    const int N = text.size(), M = pattern_.size();
+    const int N = text.size(), M = pattern.size();
 
     if (!M)
       return matches;
 
     int i = 0, j = 0;
     while (i < N) {
-      if (text[i] == pattern_[j]) {
+      if (text[i] == pattern[j]) {
         ++i, ++j;
         if (j == M)
-          matches.push_back(i - j), j = lps_[j - 1];
+          matches.push_back(i - j), j = lps[j - 1];
       } else {
-        j ? j = lps_[j - 1] : ++i;
+        j ? j = lps[j - 1] : ++i;
       }
     }
 
@@ -419,15 +481,51 @@ vector<int> zeroOneBFS(const int N, vector<vector<pair<int, int>>> &graph,
   return dist;
 }
 
-long long combination(int n, int r) {
-  if (r > n || r < 0)
+ll combination(int n, int k) {
+  if (k > n || k < 0)
     return 0;
 
-  r = min(r, n - r);
+  k = min(k, n - k);
 
-  long long res = 1;
-  for (int i = 1; i <= r; i++)
-    res = res * (n - r + i) / i;
+  ll res = 1;
+  for (int i = 1; i <= k; i++)
+    res = res * (n - k + i) / i;
 
   return res;
+}
+
+bool isPrime(const int &x) {
+  if (x <= 1)
+    return false;
+
+  if (x == 2 || x == 3)
+    return true;
+
+  if (x % 2 == 0 || x % 3 == 0)
+    return false;
+  // After excluding multiples of 2 and 3, the only possible divisors are of the
+  // form 6k-1 or 6k+1
+  for (int i = 5; i * i <= x; i += 6)
+    if (x % i == 0 || x % (i + 2) == 0)
+      return false;
+
+  return true;
+}
+
+// 0 to N exclusive
+vector<bool> primeSieve(const int &N) {
+  vector<bool> isPrime(N, true);
+
+  if (N > 0)
+    isPrime[0] = false;
+
+  if (N > 1)
+    isPrime[1] = false;
+
+  for (int i = 2; i * i < N; ++i)
+    if (isPrime[i])
+      for (int j = i * i; j < N; j += i)
+        isPrime[j] = false;
+
+  return isPrime;
 }
