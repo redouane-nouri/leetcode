@@ -2,7 +2,7 @@
 using namespace std;
 class Solution {
 private:
-  vector<int> djikstra(int src, vector<vector<pair<int, int>>> &adjs) {
+  vector<int> dijkstra(int src, vector<vector<pair<int, int>>> &adjs) {
     priority_queue<pair<int, int>, vector<pair<int, int>>,
                    greater<pair<int, int>>>
         pq;
@@ -36,7 +36,7 @@ public:
     for (const auto &src : original) {
       int i = src - 'a';
       if (costs[i].empty())
-        costs[i] = djikstra(i, adjs);
+        costs[i] = dijkstra(i, adjs);
     }
     long long ans = 0;
     for (int i = 0; i < M; ++i) {

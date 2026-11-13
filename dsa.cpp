@@ -44,7 +44,7 @@ struct DSU {
   // unordered_map<int, int> parent, size;
   vector<int> parent, size;
 
-  DSU(const int N) : parent(N), size(N, 1) {
+  DSU(const int &N) : parent(N), size(N, 1) {
     iota(parent.begin(), parent.end(), 0);
   }
 
@@ -57,11 +57,11 @@ struct DSU {
   }
   */
 
-  int find(const int u) {
-    if (parent[u] == u)
-      return u;
+  int find(const int &U) {
+    if (parent[U] == U)
+      return U;
 
-    return parent[u] = find(parent[u]);
+    return parent[U] = find(parent[U]);
   }
 
   void unite(int u, int v) {
@@ -112,23 +112,20 @@ public:
     node->isEnd = true;
   }
 
-  bool query(const string &s) {
+  bool query(const string &s, const bool &isPrefix = false) {
     TrieNode *node = root;
 
-    for (int i = 0; i < s.size(); ++i) {
-      TrieNode *cur = node->child;
+    for (const char &c : s) {
+      node = node->child;
 
-      while (cur && cur->c != s[i])
-        cur = cur->next;
+      while (node && node->c != c)
+        node = node->next;
 
-      if (!cur)
-        break;
-
-      node = cur;
+      if (!node)
+        return false;
     }
 
-    // modify as needed
-    return node->isEnd;
+    return isPrefix || node->isEnd;
   }
 
   // implement the rest of functions as needed
@@ -222,6 +219,7 @@ public:
   }
 };
 
+// 1-indexed
 class BIT {
   int n;
   vector<int> tree;
@@ -253,16 +251,16 @@ public:
   }
 
   void add(const int &idx, const int &delta) {
-    assert(0 <= idx && idx < n);
+    assert(1 <= idx && idx <= n);
 
-    for (int i = idx + 1; i <= n; i += lowbit(i))
+    for (int i = idx; i <= n; i += lowbit(i))
       tree[i] += delta;
   }
 
   int query(const int &l, const int &r) const {
-    assert(0 <= l && l <= r && r < n);
+    assert(1 <= l && l <= r && r <= n);
 
-    return prefix(r + 1) - prefix(l);
+    return prefix(r) - prefix(l - 1);
   }
 };
 
@@ -528,4 +526,30 @@ vector<bool> primeSieve(const int &N) {
         isPrime[j] = false;
 
   return isPrime;
+}
+
+vector<ll> dijkstra(int src, const vector<vector<pair<int, int>>> &g) {
+  vector<long long> dist(g.size(), LLONG_MAX);
+
+  priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>>
+      pq;
+
+  dist[src] = 0;
+  pq.push({0, src});
+
+  while (!pq.empty()) {
+    auto [d, u] = pq.top();
+    pq.pop();
+
+    if (d > dist[u])
+      continue;
+
+    for (const auto &[v, w] : g[u]) {
+      if (dist[u] + w < dist[v]) {
+        dist[v] = dist[u] + w;
+        pq.push({dist[v], v});
+      }
+    }
+  }
+  return dist;
 }
